@@ -292,6 +292,7 @@ def inject_styles():
 
 def init_session_state():
     """Initialize required Streamlit session state keys cleanly."""
+    default_lang = voice_input.SUPPORTED_VOICE_LANGUAGES[0]["label"]
     defaults = {
         "view_mode": "welcome",
         "selected_case_name": None,
@@ -301,7 +302,19 @@ def init_session_state():
         "show_summary": False,
         "load_error": None,
         "review_error": None,
-        "language_choice": "English (Active)",
+        "language_choice": "English (UI)",
+        "voice_lang_label": default_lang,
+        "voice_mode": "full",
+        "voice_transcript": "",
+        "voice_status_msg": "",
+        "voice_error_msg": "",
+        "last_speech_id": None,
+        "new_case_id": "custom_demo_case",
+        "new_service_name": "Income Certificate (Demo)",
+        "new_app_name": "",
+        "new_app_dob": "",
+        "new_app_address": "",
+        "new_case_confirmed": False,
     }
     for key, default_value in defaults.items():
         if key not in st.session_state:
@@ -356,6 +369,9 @@ def reset_to_welcome():
     st.session_state.show_summary = False
     st.session_state.load_error = None
     st.session_state.review_error = None
+    st.session_state.voice_status_msg = ""
+    st.session_state.voice_error_msg = ""
+    st.session_state.new_case_confirmed = False
 
 
 def format_field_name(field):
@@ -436,17 +452,16 @@ def render_header():
         )
     with col_lang:
         language = st.selectbox(
-            "Language",
+            "UI Language",
             options=[
-                "English (Active)",
-                "Hindi — Coming soon",
-                "Regional languages — Coming soon",
+                "English (UI)",
+                "Multilingual voice input supported (22 languages)",
             ],
             key="language_choice",
-            help="Multilingual support is planned for a later stage.",
+            help="UI labels are in English. Voice dictation supports Indian and international languages.",
         )
-        if language != "English (Active)":
-            st.caption("Multilingual interface coming in a future stage. Showing English.")
+        if language != "English (UI)":
+            st.caption("UI labels stay in English. Choose any spoken language inside New Case & Voice.")
 
 
 def render_welcome_screen():
@@ -496,26 +511,49 @@ def render_welcome_screen():
         st.markdown(
             """
             <div class="csc-card">
-                <p class="csc-card-title">3. New Case &amp; Voice Helper</p>
+                <p class="csc-card-title">3. Voice &amp; New Case Entry</p>
                 <p class="csc-card-desc">
-                    Enter synthetic applicant and document details manually, with optional browser voice dictation.
+                    Speak applicant details in your language with automatic transfer, or type manually.
                 </p>
             </div>
             """,
             unsafe_allow_html=True,
         )
-        if st.button("Enter new case", key="btn_new_case", type="secondary", use_container_width=True):
+        if st.button("Start voice / new case", key="btn_new_case", type="secondary", use_container_width=True):
             st.session_state.view_mode = "new_case"
             st.session_state.load_error = None
             st.rerun()
 
 
+def _apply_transcript_to_fields(transcript_text, mode):
+    """Parse transcript and populate structured applicant session fields."""
+    parsed = voice_input.parse_transcript_to_applicant_details(transcript_text, mode=mode)
+    if "name" in parsed:
+        st.session_state.new_app_name = parsed["name"]
+    if "dob" in parsed:
+        st.session_state.new_app_dob = parsed["dob"]
+    if "address" in parsed:
+        st.session_state.new_app_address = parsed["address"]
+    st.session_state.new_case_confirmed = False
+
+
+def _on_apply_edited_transcript():
+    """Callback to re-extract structured fields from the edited transcript."""
+    _apply_transcript_to_fields(
+        st.session_state.voice_transcript,
+        st.session_state.voice_mode,
+    )
+
+
 def render_new_case_entry():
-    """Render manual new-case entry form with optional Web Speech API helper."""
+    """Render voice-first multilingual case entry with review, confirmation, and manual fallback."""
     top_col1, top_col2 = st.columns([3, 1.2], vertical_alignment="center")
     with top_col1:
-        st.markdown("## Enter new synthetic case")
-        st.write("Record application details and supporting document details manually before verification.")
+        st.markdown("## Enter new synthetic case (Voice-First)")
+        st.write(
+            "Speak applicant details in your preferred language, review the transcript, "
+            "confirm structured fields, and record supporting document values."
+        )
     with top_col2:
         if st.button("← Back to cases", key="btn_new_case_back", use_container_width=True):
             reset_to_welcome()
@@ -523,42 +561,142 @@ def render_new_case_entry():
 
     st.info("Use synthetic demo data only. Do not enter real citizen information.")
 
-    with st.expander("Optional: Browser voice dictation helper (Web Speech API)", expanded=False):
-        voice_input.render_voice_helper()
+    # Step 1: Select language and dictation mode before starting voice input
+    st.markdown("### 1. Choose spoken language and dictation mode")
+    lang_options = voice_input.get_language_options()
+    lang_labels = [entry["label"] for entry in lang_options]
+    lang_by_label = {entry["label"]: entry for entry in lang_options}
 
-    with st.form("new_case_form"):
-        st.markdown("### Application information")
-        col_meta1, col_meta2 = st.columns(2)
-        with col_meta1:
-            case_id_input = st.text_input("Synthetic case ID", value="custom_demo_case")
-        with col_meta2:
-            service_name_input = st.text_input("Service name", value="Income Certificate (Demo)")
+    sel_col1, sel_col2 = st.columns(2)
+    with sel_col1:
+        selected_lang_label = st.selectbox(
+            "Spoken language for voice recognition",
+            options=lang_labels,
+            key="voice_lang_label",
+            help="Uses browser Web Speech API recognition for the selected BCP-47 language tag.",
+        )
+    with sel_col2:
+        mode_keys = list(voice_input.DICTATION_MODES.keys())
+        selected_mode = st.selectbox(
+            "Dictation target",
+            options=mode_keys,
+            format_func=lambda k: voice_input.DICTATION_MODES[k],
+            key="voice_mode",
+        )
 
-        col_app1, col_app2 = st.columns(2)
-        with col_app1:
-            app_name = st.text_input("Applicant full name", value="Test Applicant")
-        with col_app2:
-            app_dob = st.text_input("Applicant date of birth (YYYY-MM-DD)", value="1998-05-14")
-        app_address = st.text_input("Applicant address", value="12 MG Road, Bengaluru")
+    selected_lang = lang_by_label[selected_lang_label]
 
-        st.markdown("### Supporting documents")
-        id_available = st.checkbox("Identity document is available", value=True)
-        col_id1, col_id2 = st.columns(2)
-        with col_id1:
-            id_name = st.text_input("Identity document — Name", value="Test Applicant")
-        with col_id2:
-            id_dob = st.text_input("Identity document — Date of birth", value="1998-05-14")
+    # Step 2: Real browser microphone capture -> automatic transfer to Python session state
+    st.markdown("### 2. Speak applicant details (or type manually below)")
+    st.caption(
+        "Voice recognition depends on your browser's speech engine support for the chosen language. "
+        "Original script is preserved. Recognized speech transfers automatically into the fields below."
+    )
+    speech_payload = voice_input.render_voice_capture(
+        lang_code=selected_lang["code"],
+        lang_label=selected_lang["label"],
+        mode=selected_mode,
+    )
 
-        addr_available = st.checkbox("Address proof is available", value=True)
-        col_addr1, col_addr2 = st.columns(2)
-        with col_addr1:
-            addr_name = st.text_input("Address proof — Name", value="Test Applicant")
-        with col_addr2:
-            addr_address = st.text_input("Address proof — Address", value="12 MG Road, Bengaluru")
+    if isinstance(speech_payload, dict):
+        payload_id = speech_payload.get("id")
+        if payload_id and payload_id != st.session_state.last_speech_id:
+            st.session_state.last_speech_id = payload_id
+            payload_status = speech_payload.get("status")
+            if payload_status == "recognized":
+                recognized_text = (speech_payload.get("transcript") or "").strip()
+                st.session_state.voice_transcript = recognized_text
+                st.session_state.voice_error_msg = ""
+                st.session_state.voice_status_msg = (
+                    f"Transferred transcript ({selected_lang['code']}) into review box and extracted fields."
+                )
+                _apply_transcript_to_fields(recognized_text, speech_payload.get("mode", selected_mode))
+            elif payload_status in ("error", "unsupported"):
+                st.session_state.voice_status_msg = ""
+                st.session_state.voice_error_msg = speech_payload.get(
+                    "message",
+                    "Voice recognition unavailable. Please enter details manually below.",
+                )
 
-        submitted = st.form_submit_button("Verify New Case", type="primary", use_container_width=True)
+    if st.session_state.voice_status_msg:
+        st.success(st.session_state.voice_status_msg)
+    if st.session_state.voice_error_msg:
+        st.warning(st.session_state.voice_error_msg)
 
-    if submitted:
+    # Step 3: Review & edit transcript
+    st.markdown("### 3. Review and edit recognized transcript")
+    st.text_area(
+        "Recognized transcript (original script preserved — edit freely before applying)",
+        key="voice_transcript",
+        height=90,
+        placeholder=(
+            "Example (English): Name Test Applicant date of birth 1998-05-14 address 12 MG Road Bengaluru\n"
+            "Or switch Dictation target above to speak Name, Date of birth, or Address individually."
+        ),
+    )
+    st.button(
+        "Extract structured fields from transcript",
+        key="btn_extract_transcript",
+        on_click=_on_apply_edited_transcript,
+        use_container_width=True,
+    )
+
+    # Step 4: Confirm structured applicant details & enter supporting document details
+    st.markdown("### 4. Confirm structured applicant & document details")
+    col_meta1, col_meta2 = st.columns(2)
+    with col_meta1:
+        case_id_input = st.text_input("Synthetic case ID", key="new_case_id")
+    with col_meta2:
+        service_name_input = st.text_input("Service name", key="new_service_name")
+
+    col_app1, col_app2 = st.columns(2)
+    with col_app1:
+        app_name = st.text_input(
+            "Applicant full name",
+            key="new_app_name",
+            placeholder="Spoken or typed applicant name",
+        )
+    with col_app2:
+        app_dob = st.text_input(
+            "Applicant date of birth (YYYY-MM-DD)",
+            key="new_app_dob",
+            placeholder="YYYY-MM-DD",
+        )
+    app_address = st.text_input(
+        "Applicant address",
+        key="new_app_address",
+        placeholder="Spoken or typed address",
+    )
+
+    st.markdown("#### Supporting documents (recorded from physical/supporting documents)")
+    id_available = st.checkbox("Identity document is available", value=True, key="new_id_available")
+    col_id1, col_id2 = st.columns(2)
+    with col_id1:
+        id_name = st.text_input("Identity document — Name", value="Test Applicant", key="new_id_name")
+    with col_id2:
+        id_dob = st.text_input("Identity document — Date of birth", value="1998-05-14", key="new_id_dob")
+
+    addr_available = st.checkbox("Address proof is available", value=True, key="new_addr_available")
+    col_addr1, col_addr2 = st.columns(2)
+    with col_addr1:
+        addr_name = st.text_input("Address proof — Name", value="Test Applicant", key="new_addr_name")
+    with col_addr2:
+        addr_address = st.text_input(
+            "Address proof — Address", value="12 MG Road, Bengaluru", key="new_addr_address"
+        )
+
+    confirmed = st.checkbox(
+        "I confirm I have reviewed the applicant details and supporting document entries before verification.",
+        key="new_case_confirmed",
+    )
+
+    if st.button(
+        "Verify Confirmed Case",
+        key="btn_verify_new_case",
+        type="primary",
+        disabled=not confirmed,
+        use_container_width=True,
+    ):
         documents = {
             "identity_document": (
                 {"available": True, "name": id_name, "dob": id_dob}

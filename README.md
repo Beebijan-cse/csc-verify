@@ -38,8 +38,9 @@ CSC Verify provides a guided, field-by-field consistency check between an applic
   - Built-in synthetic demo cases (`clean_case.json` and `name_mismatch_case.json`) plus a manual **New Case Entry** workflow.
 - **Printable PDF Report (`report.py`)**:
   - Built with `fpdf2`, including case metadata, service name, check counts, operator review decisions, review notes, field-by-field breakdown, and responsible-use disclaimer.
-- **Browser-Native Voice Dictation Helper (`voice_input.py`)**:
-  - Uses the browser's built-in Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`) with microphone permission handling, editable recognized text, copy-to-clipboard support, and full manual typing fallback (no paid or external AI APIs).
+- **Voice-First Multilingual Dictation (`voice_input.py`)**:
+  - Uses Streamlit's bidirectional `st.components.v2.component` with the browser-native Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`) so recognized speech transfers automatically into Python `st.session_state` without copy-pasting.
+  - Supports selecting among 22 Indian and international BCP-47 languages (including Kannada, Hindi, English, Telugu, Tamil, Malayalam, Marathi, Bengali, Gujarati, Punjabi, Urdu, and more) before dictation, preserves original script, and requires operator review and confirmation before verification (no paid/external AI APIs, with full manual typing fallback).
 
 ## What Makes CSC Verify Different
 
@@ -151,8 +152,8 @@ python -m pytest -v
 ## Limitations
 
 - **No OCR / Document Parsing:** Supporting document values are entered manually or loaded from synthetic JSON files; CSC Verify does not extract text from uploaded images or PDFs.
-- **Voice Input Integration:** The Web Speech API helper depends on browser support (such as Chrome or Edge) and microphone permission inside Streamlit's iframe; it does not push transcripts directly into Python `st.session_state`, so operators copy or type text into the manual form fields. Speech never auto-submits or auto-verifies.
-- **Multilingual UI Placeholder:** The header language selector currently displays English only; regional languages are planned for a future stage.
+- **Voice Input Engine Support:** Browser-native Web Speech API recognition depends on browser compatibility (for example Chrome or Edge), microphone hardware/permission, and the user's browser/OS speech engine support for the chosen language tag. Unsupported browsers or languages display a clear fallback message, and operators can always type manually. Speech never auto-submits or auto-verifies.
+- **UI Labels Language:** Form fields and interface chrome are currently in English while spoken voice recognition supports 22 BCP-47 language tags.
 - **Synthetic Demo Data:** Included cases are synthetic test records for demonstration.
 
 ---
