@@ -1,0 +1,22 @@
+{
+  "case_id": "name_mismatch_case",
+  "application": {
+    "name": "Test Applicant",
+    "dob": "1998-05-14",
+    "address": "12 MG Road, Bengaluru"
+  },
+  "required_documents": [
+    "identity_document",
+    "address_proof"
+  ],
+  "documents": {
+    "identity_document": {
+      "available": true,
+      "name": "Test A.",
+      "dob": "1998-05-14"
+    },
+    "address_proof": {
+      "available": false
+    }
+  }
+}

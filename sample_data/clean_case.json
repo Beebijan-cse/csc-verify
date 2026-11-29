@@ -1,0 +1,24 @@
+{
+  "case_id": "clean_case",
+  "application": {
+    "name": "Test Applicant",
+    "dob": "1998-05-14",
+    "address": "12 MG Road, Bengaluru"
+  },
+  "required_documents": [
+    "identity_document",
+    "address_proof"
+  ],
+  "documents": {
+    "identity_document": {
+      "available": true,
+      "name": "Test Applicant",
+      "dob": "1998-05-14"
+    },
+    "address_proof": {
+      "available": true,
+      "name": "Test Applicant",
+      "address": "12 MG Road, Bengaluru"
+    }
+  }
+}
