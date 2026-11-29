@@ -81,7 +81,7 @@ def inject_styles():
         }
         .block-container {
             max-width: 920px;
-            padding-top: 1.5rem;
+            padding-top: 3.75rem;
             padding-bottom: 3rem;
         }
         /* Compact top brand header */
@@ -266,7 +266,11 @@ def inject_styles():
             .block-container {
                 padding-left: 0.85rem;
                 padding-right: 0.85rem;
-                padding-top: 0.9rem;
+                padding-top: 3.5rem;
+            }
+            .csc-summary-box {
+                padding: 1rem;
+                overflow-x: hidden;
             }
             .csc-compare-grid {
                 grid-template-columns: 1fr;
@@ -820,15 +824,13 @@ def render_summary_preview(case_name, flags, reviews, counts):
             decision_text = decision.capitalize() if decision else "Pending"
 
         rows_html.append(
-            f"""
-            <tr>
-                <td style="padding: 0.55rem; border-bottom: 1px solid #E2E8F0; font-weight: 600;">{html.escape(field_label)}</td>
-                <td style="padding: 0.55rem; border-bottom: 1px solid #E2E8F0;">{html.escape(app_display)}</td>
-                <td style="padding: 0.55rem; border-bottom: 1px solid #E2E8F0;">{html.escape(doc_display)}</td>
-                <td style="padding: 0.55rem; border-bottom: 1px solid #E2E8F0;">{html.escape(status_label)}</td>
-                <td style="padding: 0.55rem; border-bottom: 1px solid #E2E8F0;">{html.escape(decision_text)}</td>
-            </tr>
-            """
+            "<tr>"
+            f'<td style="padding: 0.5rem; border-bottom: 1px solid #E2E8F0; font-weight: 600;">{html.escape(field_label)}</td>'
+            f'<td style="padding: 0.5rem; border-bottom: 1px solid #E2E8F0;">{html.escape(app_display)}</td>'
+            f'<td style="padding: 0.5rem; border-bottom: 1px solid #E2E8F0;">{html.escape(doc_display)}</td>'
+            f'<td style="padding: 0.5rem; border-bottom: 1px solid #E2E8F0;">{html.escape(status_label)}</td>'
+            f'<td style="padding: 0.5rem; border-bottom: 1px solid #E2E8F0;">{html.escape(decision_text)}</td>'
+            "</tr>"
         )
 
     table_body = (
@@ -837,49 +839,38 @@ def render_summary_preview(case_name, flags, reviews, counts):
         else '<tr><td colspan="5" style="padding: 0.75rem; color: #667085;">No verification flags to display.</td></tr>'
     )
 
-    st.markdown(
-        f"""
-        <div class="csc-summary-box">
-            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem;">
-                <h3 style="margin: 0; color: #173B63;">CSC Verify — Verification Summary</h3>
-                <span style="background: #EAF2FB; color: #173B63; padding: 0.2rem 0.65rem; border-radius: 999px; font-size: 0.8rem; font-weight: 700;">
-                    Synthetic demo data only.
-                </span>
-            </div>
-            <p style="margin: 0.6rem 0 0.2rem 0;"><strong>Product:</strong> CSC Verify</p>
-            <p style="margin: 0.2rem 0;"><strong>Case name:</strong> {html.escape(case_name)}</p>
-            <p style="margin: 0.2rem 0 0.8rem 0;"><strong>Generation date:</strong> {html.escape(generated_at)}</p>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.5rem; margin-bottom: 1rem;">
-                <div class="csc-value-box"><div class="csc-value-label">Total checks</div><div class="csc-value-text">{counts['total']}</div></div>
-                <div class="csc-value-box"><div class="csc-value-label">Matched checks</div><div class="csc-value-text">{counts['matched']}</div></div>
-                <div class="csc-value-box"><div class="csc-value-label">Resolved issues</div><div class="csc-value-text">{counts['resolved']}</div></div>
-                <div class="csc-value-box"><div class="csc-value-label">Reviewed issues</div><div class="csc-value-text">{counts['reviewed']}</div></div>
-                <div class="csc-value-box"><div class="csc-value-label">Remaining unresolved</div><div class="csc-value-text">{counts['unresolved']}</div></div>
-            </div>
-            <h4 style="margin: 0.6rem 0; color: #173B63;">Field-by-field status details</h4>
-            <div style="overflow-x: auto;">
-                <table style="width: 100%; border-collapse: collapse; font-size: 0.92rem; text-align: left;">
-                    <thead>
-                        <tr style="background-color: #F6F8FB; color: #173B63;">
-                            <th style="padding: 0.55rem; border-bottom: 2px solid #D9E2EC;">Field</th>
-                            <th style="padding: 0.55rem; border-bottom: 2px solid #D9E2EC;">Application</th>
-                            <th style="padding: 0.55rem; border-bottom: 2px solid #D9E2EC;">Document</th>
-                            <th style="padding: 0.55rem; border-bottom: 2px solid #D9E2EC;">Status</th>
-                            <th style="padding: 0.55rem; border-bottom: 2px solid #D9E2EC;">Operator decision</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {table_body}
-                    </tbody>
-                </table>
-            </div>
-            <div class="csc-disclaimer">
-                <strong>Important disclaimer:</strong> {html.escape(DISCLAIMER_TEXT)}
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    summary_html = (
+        '<div class="csc-summary-box">'
+        '<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem;">'
+        '<h3 style="margin: 0; color: #173B63;">CSC Verify — Verification Summary</h3>'
+        '<span style="background: #EAF2FB; color: #173B63; padding: 0.2rem 0.65rem; border-radius: 999px; font-size: 0.8rem; font-weight: 700;">Synthetic demo data only.</span>'
+        '</div>'
+        '<p style="margin: 0.6rem 0 0.2rem 0;"><strong>Product:</strong> CSC Verify</p>'
+        f'<p style="margin: 0.2rem 0;"><strong>Case name:</strong> {html.escape(case_name)}</p>'
+        f'<p style="margin: 0.2rem 0 0.8rem 0;"><strong>Generation date:</strong> {html.escape(generated_at)}</p>'
+        '<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.5rem; margin-bottom: 1rem;">'
+        f'<div class="csc-value-box"><div class="csc-value-label">Total checks</div><div class="csc-value-text">{counts["total"]}</div></div>'
+        f'<div class="csc-value-box"><div class="csc-value-label">Matched checks</div><div class="csc-value-text">{counts["matched"]}</div></div>'
+        f'<div class="csc-value-box"><div class="csc-value-label">Resolved issues</div><div class="csc-value-text">{counts["resolved"]}</div></div>'
+        f'<div class="csc-value-box"><div class="csc-value-label">Reviewed issues</div><div class="csc-value-text">{counts["reviewed"]}</div></div>'
+        f'<div class="csc-value-box"><div class="csc-value-label">Remaining unresolved</div><div class="csc-value-text">{counts["unresolved"]}</div></div>'
+        '</div>'
+        '<h4 style="margin: 0.6rem 0; color: #173B63;">Field-by-field status details</h4>'
+        '<div style="width: 100%; max-width: 100%; overflow-x: auto;">'
+        '<table style="width: 100%; border-collapse: collapse; font-size: 0.88rem; text-align: left; table-layout: auto;">'
+        '<thead><tr style="background-color: #F6F8FB; color: #173B63;">'
+        '<th style="padding: 0.5rem; border-bottom: 2px solid #D9E2EC;">Field</th>'
+        '<th style="padding: 0.5rem; border-bottom: 2px solid #D9E2EC;">Application</th>'
+        '<th style="padding: 0.5rem; border-bottom: 2px solid #D9E2EC;">Document</th>'
+        '<th style="padding: 0.5rem; border-bottom: 2px solid #D9E2EC;">Status</th>'
+        '<th style="padding: 0.5rem; border-bottom: 2px solid #D9E2EC;">Operator decision</th>'
+        '</tr></thead>'
+        f'<tbody>{table_body}</tbody>'
+        '</table></div>'
+        f'<div class="csc-disclaimer"><strong>Important disclaimer:</strong> {html.escape(DISCLAIMER_TEXT)}</div>'
+        '</div>'
     )
+    st.markdown(summary_html, unsafe_allow_html=True)
 
     case_data = st.session_state.selected_case_data or {}
     case_id = case_data.get("case_id") or "synthetic_demo_case"
