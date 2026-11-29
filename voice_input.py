@@ -203,6 +203,25 @@ export default function(component) {
   }
   cfg.initialized = true;
 
+  if (!window.isSecureContext) {
+    supportBadge.textContent = 'HTTPS or localhost required';
+    supportBadge.classList.add('unsupported');
+    startBtn.disabled = true;
+    stopBtn.disabled = true;
+    statusMsg.textContent =
+      'Browser microphone speech recognition requires HTTPS or http://localhost. Open over localhost/HTTPS or type manually below.';
+    setTriggerValue('speech', {
+      id: Date.now(),
+      status: 'unsupported',
+      lang: cfg.lang,
+      mode: cfg.mode,
+      transcript: '',
+      error: 'insecure-context',
+      message: 'Voice input requires HTTPS or http://localhost. Use manual typing below.',
+    });
+    return;
+  }
+
   if (!SpeechRecognition) {
     supportBadge.textContent = 'Speech API unavailable';
     supportBadge.classList.add('unsupported');
@@ -240,7 +259,8 @@ export default function(component) {
     const recognition = new SpeechRecognition();
     recognition.lang = cfg.lang;
     recognition.interimResults = true;
-    recognition.continuous = true;
+    recognition.continuous = false;
+    recognition.maxAlternatives = 1;
     cfg.recognition = recognition;
     cfg.committed = '';
     cfg.lastPayloadSent = false;
@@ -249,22 +269,24 @@ export default function(component) {
       cfg.listening = true;
       startBtn.disabled = true;
       stopBtn.disabled = false;
-      statusMsg.textContent = 'Listening in ' + cfg.langLabel + '... speak clearly, then click Stop.';
+      statusMsg.textContent = 'Listening in ' + cfg.langLabel + '... speak clearly (or click Stop).';
       livePreview.textContent = '';
     };
 
     recognition.onresult = (event) => {
-      let interim = '';
-      for (let i = event.resultIndex; i < event.results.length; i++) {
+      let fullText = '';
+      let finalText = '';
+      for (let i = 0; i < event.results.length; i++) {
         const piece = event.results[i][0].transcript;
+        fullText += piece + ' ';
         if (event.results[i].isFinal) {
-          cfg.committed = (cfg.committed + ' ' + piece).trim();
-        } else {
-          interim = (interim + ' ' + piece).trim();
+          finalText += piece + ' ';
         }
       }
-      const combined = (cfg.committed + (interim ? ' ' + interim : '')).trim();
-      livePreview.textContent = combined;
+      if (finalText.trim()) {
+        cfg.committed = finalText.trim();
+      }
+      livePreview.textContent = fullText.trim();
     };
 
     recognition.onerror = (event) => {
@@ -282,7 +304,7 @@ export default function(component) {
       } else if (err === 'no-speech') {
         msg = 'No speech was detected. Try speaking closer to the microphone or type manually.';
       } else if (err === 'network') {
-        msg = 'Browser speech service could not reach the recognition server. Use manual typing below.';
+        msg = 'Browser speech recognition could not reach its speech service (network error). Ensure Chrome/Edge has internet access, use http://localhost or HTTPS, or type manually below.';
       }
       statusMsg.textContent = msg;
       emitSpeech({
@@ -297,7 +319,7 @@ export default function(component) {
       cfg.listening = false;
       startBtn.disabled = false;
       stopBtn.disabled = true;
-      const finalTranscript = (cfg.committed || livePreview.textContent || '').trim();
+      const finalTranscript = (livePreview.textContent || cfg.committed || '').trim();
       if (finalTranscript && !cfg.lastPayloadSent) {
         cfg.lastPayloadSent = true;
         statusMsg.textContent = 'Transcript captured and transferred to Streamlit for review.';
