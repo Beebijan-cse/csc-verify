@@ -64,3 +64,17 @@ def test_parse_dob_formats_and_empty_transcript():
         == "1998-05-14"
     )
     assert voice_input.parse_transcript_to_applicant_details("   ", mode="full") == {}
+
+
+def test_parse_multilingual_full_sentence_kannada_and_hindi():
+    kn_full = "ಹೆಸರು ಪರೀಕ್ಷಾ ಅರ್ಜಿದಾರ ಜನ್ಮ ದಿನಾಂಕ 1998-05-14 ವಿಳಾಸ 12 ಎಂಜಿ ರೋಡ್ ಬೆಂಗಳೂರು"
+    parsed_kn = voice_input.parse_transcript_to_applicant_details(kn_full, mode="full")
+    assert parsed_kn["name"] == "ಪರೀಕ್ಷಾ ಅರ್ಜಿದಾರ"
+    assert parsed_kn["dob"] == "1998-05-14"
+    assert parsed_kn["address"] == "12 ಎಂಜಿ ರೋಡ್ ಬೆಂಗಳೂರು"
+
+    hi_full = "नाम परीक्षा आवेदक जन्म तिथि 14/05/1998 पता 12 एमजी रोड बेंगलुरु"
+    parsed_hi = voice_input.parse_transcript_to_applicant_details(hi_full, mode="full")
+    assert parsed_hi["name"] == "परीक्षा आवेदक"
+    assert parsed_hi["dob"] == "1998-05-14"
+    assert parsed_hi["address"] == "12 एमजी रोड बेंगलुरु"

@@ -37,6 +37,43 @@ def _safe_pdf_text(value):
     return text.encode("latin-1", "replace").decode("latin-1")
 
 
+def _contains_non_latin1(flags, reviews, case_data=None, case_name=None, service_name=None):
+    """Return True if any report text contains characters outside Latin-1."""
+    samples = [case_name or "", service_name or ""]
+    if isinstance(case_data, dict):
+        samples.append(str(case_data.get("case_id", "")))
+        samples.append(str(case_data.get("service_name", "")))
+    for flag in flags or []:
+        samples.extend(
+            [
+                str(flag.get("field", "")),
+                str(flag.get("application_value", "")),
+                str(flag.get("document_value", "")),
+                str(flag.get("reason", "")),
+            ]
+        )
+    for entry in (reviews or {}).values():
+        if isinstance(entry, dict):
+            samples.append(str(entry.get("note", "")))
+
+    for raw in samples:
+        normalized = (
+            raw.replace("\u2014", "-")
+            .replace("\u2013", "-")
+            .replace("\u2713", "[OK]")
+            .replace("\u25b2", "[!]")
+            .replace("\u2715", "[X]")
+            .replace("\u2022", "*")
+            .replace("\u2018", "'")
+            .replace("\u2019", "'")
+            .replace("\u201c", '"')
+            .replace("\u201d", '"')
+        )
+        if any(ord(ch) > 255 for ch in normalized):
+            return True
+    return False
+
+
 def _format_value_for_pdf(flag, side):
     """Format application or document value cleanly without inventing values."""
     status = flag.get("status")
@@ -198,6 +235,20 @@ def generate_verification_pdf(
     for line in meta_lines:
         pdf.set_x(pdf.l_margin)
         pdf.multi_cell(page_width, 6, _safe_pdf_text(line), border=1, fill=True)
+
+    if _contains_non_latin1(
+        flags, reviews, case_data=case_data, case_name=case_name, service_name=service_name
+    ):
+        pdf.set_font("Helvetica", style="I", size=8.5)
+        pdf.set_text_color(180, 105, 14)
+        pdf.set_x(pdf.l_margin)
+        pdf.multi_cell(
+            page_width,
+            5.5,
+            "Note: Non-Latin script characters (such as Kannada, Hindi, or Tamil) are shown as '?' in standard PDF fonts. Check the on-screen summary for the original script.",
+            border=1,
+            fill=True,
+        )
 
     pdf.ln(4)
 

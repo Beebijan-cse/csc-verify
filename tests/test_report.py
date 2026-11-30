@@ -108,3 +108,31 @@ def test_pdf_generation_empty_flags_and_unicode_safe():
         case_name="Unreadable Case",
     )
     assert unreadable_pdf.startswith(b"%PDF-")
+
+
+def test_pdf_handles_long_unbroken_strings_and_non_latin_script_notice():
+    long_case = {
+        "case_id": "X" * 110,
+        "service_name": "Demo Service",
+        "application": {"name": "ಪರೀಕ್ಷಾ ಅರ್ಜಿದಾರ", "dob": "1998-05-14"},
+        "required_documents": ["identity_document"],
+        "documents": {
+            "identity_document": {
+                "available": True,
+                "name": "A" * 110,
+                "dob": "1998-05-14",
+            }
+        },
+    }
+    flags = rules.verify_case(long_case)
+    name_flag = next(f for f in flags if f["id"] == "identity_document_name")
+    reviews = rules.set_review_decision({}, name_flag, "reviewed", note="Non-Latin script verified on screen")
+
+    assert report._contains_non_latin1(flags, reviews, case_data=long_case) is True
+    pdf_bytes = report.generate_verification_pdf(
+        flags=flags,
+        reviews=reviews,
+        case_data=long_case,
+        case_name="Long & Kannada Case",
+    )
+    assert pdf_bytes.startswith(b"%PDF-")

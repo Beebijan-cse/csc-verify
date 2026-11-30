@@ -271,3 +271,48 @@ def test_summary_generation_restrictions():
     }
     assert rules.unresolved_flags(flags, valid_reviews) == []
     assert rules.can_generate_summary(flags, valid_reviews) is True
+
+
+def test_edge_cases_unicode_multiple_mismatches_and_missing_all_docs():
+    # Unicode names with extra spaces match without auto-correcting originals.
+    unicode_case = {
+        "application": {"name": "  ಪರೀಕ್ಷಾ   ಅರ್ಜಿದಾರ  ", "dob": "14/05/1998"},
+        "required_documents": ["identity_document"],
+        "documents": {
+            "identity_document": {
+                "available": True,
+                "name": "ಪರೀಕ್ಷಾ ಅರ್ಜಿದಾರ",
+                "dob": "1998-05-14",
+            }
+        },
+    }
+    flags = rules.verify_case(unicode_case)
+    assert all(f["status"] == "matched" for f in flags)
+
+    # Empty application name + all documents missing catches missing docs & unreadable core fields.
+    empty_app_case = {
+        "application": {"name": "", "dob": None},
+        "required_documents": ["identity_document", "address_proof"],
+        "documents": {},
+    }
+    empty_flags = rules.verify_case(empty_app_case)
+    statuses = {f["id"]: f["status"] for f in empty_flags}
+    assert statuses["document_identity_document"] == "missing"
+    assert statuses["document_address_proof"] == "missing"
+    assert statuses["application_name"] == "unreadable"
+    assert statuses["application_dob"] == "unreadable"
+
+    # Multiple mismatches + invalid decision string.
+    multi_case = {
+        "application": {"name": "Applicant One", "dob": "1995-01-01", "address": "10 First St"},
+        "required_documents": ["identity_document", "address_proof"],
+        "documents": {
+            "identity_document": {"available": True, "name": "Applicant Two", "dob": "1996-02-02"},
+            "address_proof": {"available": True, "name": "Applicant Three", "address": "99 Other Rd"},
+        },
+    }
+    multi_flags = rules.verify_case(multi_case)
+    mismatch_ids = [f["id"] for f in multi_flags if f["status"] == "mismatch"]
+    assert len(mismatch_ids) == 4
+    with pytest.raises(ValueError):
+        rules.set_review_decision({}, multi_flags[0], "approved")

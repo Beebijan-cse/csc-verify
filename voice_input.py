@@ -441,10 +441,10 @@ def parse_transcript_to_applicant_details(transcript, mode="full"):
     # Full-sentence deterministic extraction using multilingual field keywords.
     extracted = {}
     label_pattern = re.compile(
-        r"\b(applicant\s+name|my\s+name\s+is|name|naam|"
-        r"date\s+of\s+birth|birth\s+date|dob|born\s+on|"
-        r"address|residing\s+at|lives\s+at|"
-        r"phone|mobile)\b\s*[:\-]?\s*",
+        r"(?:^|(?<=\s))(applicant\s+name|my\s+name\s+is|name|naam|ಹೆಸರು|नाम|"
+        r"date\s+of\s+birth|birth\s+date|dob|born\s+on|ಜನ್ಮ\s+ದಿನಾಂಕ|जन्म\s+तिथि|"
+        r"address|residing\s+at|lives\s+at|ವಿಳಾಸ|पता|"
+        r"phone|mobile)(?=\s|[:\-]|$)\s*[:\-]?\s*",
         flags=re.IGNORECASE,
     )
     matches = list(label_pattern.finditer(text))
@@ -471,11 +471,11 @@ def parse_transcript_to_applicant_details(transcript, mode="full"):
         if not value:
             continue
 
-        if "name" in key_raw or "naam" in key_raw:
+        if any(tok in key_raw for tok in ("name", "naam", "ಹೆಸರು", "नाम")):
             extracted["name"] = value
-        elif "dob" in key_raw or "birth" in key_raw or "born" in key_raw:
+        elif any(tok in key_raw for tok in ("dob", "birth", "born", "ಜನ್ಮ", "जन्म")):
             extracted["dob"] = _normalize_spoken_date(value)
-        elif "address" in key_raw or "residing" in key_raw or "lives" in key_raw:
+        elif any(tok in key_raw for tok in ("address", "residing", "lives", "ವಿಳಾಸ", "पता")):
             extracted["address"] = value
         elif "phone" in key_raw or "mobile" in key_raw:
             extracted["phone"] = value

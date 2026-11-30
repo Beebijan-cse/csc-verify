@@ -9,6 +9,7 @@ from datetime import datetime
 import html
 import json
 from pathlib import Path
+import re
 
 import streamlit as st
 
@@ -359,6 +360,20 @@ def start_custom_case(case_data, display_name):
     st.session_state.review_error = None
 
 
+def _clear_new_case_fields():
+    """Reset custom case and voice entry session state fields cleanly."""
+    st.session_state.voice_transcript = ""
+    st.session_state.voice_status_msg = ""
+    st.session_state.voice_error_msg = ""
+    st.session_state.last_speech_id = None
+    st.session_state.new_case_id = "custom_demo_case"
+    st.session_state.new_service_name = "Income Certificate (Demo)"
+    st.session_state.new_app_name = ""
+    st.session_state.new_app_dob = ""
+    st.session_state.new_app_address = ""
+    st.session_state.new_case_confirmed = False
+
+
 def reset_to_welcome():
     """Return to the welcome screen and clear active case state."""
     st.session_state.view_mode = "welcome"
@@ -369,9 +384,7 @@ def reset_to_welcome():
     st.session_state.show_summary = False
     st.session_state.load_error = None
     st.session_state.review_error = None
-    st.session_state.voice_status_msg = ""
-    st.session_state.voice_error_msg = ""
-    st.session_state.new_case_confirmed = False
+    _clear_new_case_fields()
 
 
 def format_field_name(field):
@@ -634,12 +647,21 @@ def render_new_case_entry():
             "Or switch Dictation target above to speak Name, Date of birth, or Address individually."
         ),
     )
-    st.button(
-        "Extract structured fields from transcript",
-        key="btn_extract_transcript",
-        on_click=_on_apply_edited_transcript,
-        use_container_width=True,
-    )
+    act_col1, act_col2 = st.columns([3, 1.2])
+    with act_col1:
+        st.button(
+            "Extract structured fields from transcript",
+            key="btn_extract_transcript",
+            on_click=_on_apply_edited_transcript,
+            use_container_width=True,
+        )
+    with act_col2:
+        st.button(
+            "Clear form",
+            key="btn_clear_new_case",
+            on_click=_clear_new_case_fields,
+            use_container_width=True,
+        )
 
     # Step 4: Confirm structured applicant details & enter supporting document details
     st.markdown("### 4. Confirm structured applicant & document details")
@@ -689,6 +711,8 @@ def render_new_case_entry():
         "I confirm I have reviewed the applicant details and supporting document entries before verification.",
         key="new_case_confirmed",
     )
+    if not confirmed:
+        st.caption("Please check the confirmation box above to enable verification.")
 
     if st.button(
         "Verify Confirmed Case",
@@ -780,6 +804,12 @@ def render_flag_review_controls(flag):
         key=f"note_{flag_id}",
         placeholder="Example: Verified spelling against physical document",
     )
+    if (
+        flag_id in st.session_state.reviews
+        and isinstance(st.session_state.reviews[flag_id], dict)
+        and st.session_state.reviews[flag_id].get("note", "") != operator_note.strip()
+    ):
+        st.session_state.reviews[flag_id]["note"] = operator_note.strip()
 
     if status in ("mismatch", "missing"):
         st.caption(
@@ -949,6 +979,8 @@ def render_summary_preview(case_name, flags, reviews, counts):
     if not rules.can_generate_summary(flags, reviews):
         return
 
+    case_data = st.session_state.selected_case_data or {}
+    service_name = case_data.get("service_name") or "General Citizen Service (Synthetic Demo)"
     generated_at = datetime.now().strftime("%d %b %Y, %I:%M %p")
     rows_html = []
     for flag in flags:
@@ -957,9 +989,13 @@ def render_summary_preview(case_name, flags, reviews, counts):
         status_label = STATUS_STYLES.get(flag["status"], STATUS_STYLES["unreadable"])["label"]
         if flag["status"] == "matched":
             decision_text = "No review needed"
+            note_text = "—"
         else:
             decision = rules.get_review_decision(reviews, flag["id"])
             decision_text = decision.capitalize() if decision else "Pending"
+            entry = reviews.get(flag["id"]) if reviews else None
+            raw_note = entry.get("note", "") if isinstance(entry, dict) else ""
+            note_text = raw_note.strip() if isinstance(raw_note, str) and raw_note.strip() else "—"
 
         rows_html.append(
             "<tr>"
@@ -968,13 +1004,14 @@ def render_summary_preview(case_name, flags, reviews, counts):
             f'<td style="padding: 0.5rem; border-bottom: 1px solid #E2E8F0;">{html.escape(doc_display)}</td>'
             f'<td style="padding: 0.5rem; border-bottom: 1px solid #E2E8F0;">{html.escape(status_label)}</td>'
             f'<td style="padding: 0.5rem; border-bottom: 1px solid #E2E8F0;">{html.escape(decision_text)}</td>'
+            f'<td style="padding: 0.5rem; border-bottom: 1px solid #E2E8F0;">{html.escape(note_text)}</td>'
             "</tr>"
         )
 
     table_body = (
         "".join(rows_html)
         if rows_html
-        else '<tr><td colspan="5" style="padding: 0.75rem; color: #667085;">No verification flags to display.</td></tr>'
+        else '<tr><td colspan="6" style="padding: 0.75rem; color: #667085;">No verification flags to display.</td></tr>'
     )
 
     summary_html = (
@@ -985,6 +1022,7 @@ def render_summary_preview(case_name, flags, reviews, counts):
         '</div>'
         '<p style="margin: 0.6rem 0 0.2rem 0;"><strong>Product:</strong> CSC Verify</p>'
         f'<p style="margin: 0.2rem 0;"><strong>Case name:</strong> {html.escape(case_name)}</p>'
+        f'<p style="margin: 0.2rem 0;"><strong>Service name:</strong> {html.escape(str(service_name))}</p>'
         f'<p style="margin: 0.2rem 0 0.8rem 0;"><strong>Generation date:</strong> {html.escape(generated_at)}</p>'
         '<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.5rem; margin-bottom: 1rem;">'
         f'<div class="csc-value-box"><div class="csc-value-label">Total checks</div><div class="csc-value-text">{counts["total"]}</div></div>'
@@ -1002,6 +1040,7 @@ def render_summary_preview(case_name, flags, reviews, counts):
         '<th style="padding: 0.5rem; border-bottom: 2px solid #D9E2EC;">Document</th>'
         '<th style="padding: 0.5rem; border-bottom: 2px solid #D9E2EC;">Status</th>'
         '<th style="padding: 0.5rem; border-bottom: 2px solid #D9E2EC;">Operator decision</th>'
+        '<th style="padding: 0.5rem; border-bottom: 2px solid #D9E2EC;">Operator note</th>'
         '</tr></thead>'
         f'<tbody>{table_body}</tbody>'
         '</table></div>'
@@ -1010,9 +1049,8 @@ def render_summary_preview(case_name, flags, reviews, counts):
     )
     st.markdown(summary_html, unsafe_allow_html=True)
 
-    case_data = st.session_state.selected_case_data or {}
-    case_id = case_data.get("case_id") or "synthetic_demo_case"
-    service_name = case_data.get("service_name") or "General Citizen Service (Synthetic Demo)"
+    raw_case_id = str(case_data.get("case_id") or "synthetic_demo_case")
+    safe_case_id = re.sub(r"[^A-Za-z0-9_-]+", "_", raw_case_id).strip("_") or "case"
     pdf_bytes = report.generate_verification_pdf(
         flags=flags,
         reviews=reviews,
@@ -1023,7 +1061,7 @@ def render_summary_preview(case_name, flags, reviews, counts):
     st.download_button(
         label="Download Verification Report (PDF)",
         data=pdf_bytes,
-        file_name=f"csc_verify_{case_id}.pdf",
+        file_name=f"csc_verify_{safe_case_id}.pdf",
         mime="application/pdf",
         type="primary",
         use_container_width=True,
