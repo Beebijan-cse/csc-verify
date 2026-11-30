@@ -315,6 +315,12 @@ def init_session_state():
         "new_app_name": "",
         "new_app_dob": "",
         "new_app_address": "",
+        "new_id_available": True,
+        "new_id_name": "Test Applicant",
+        "new_id_dob": "1998-05-14",
+        "new_addr_available": True,
+        "new_addr_name": "Test Applicant",
+        "new_addr_address": "12 MG Road, Bengaluru",
         "new_case_confirmed": False,
     }
     for key, default_value in defaults.items():
@@ -371,6 +377,12 @@ def _clear_new_case_fields():
     st.session_state.new_app_name = ""
     st.session_state.new_app_dob = ""
     st.session_state.new_app_address = ""
+    st.session_state.new_id_available = True
+    st.session_state.new_id_name = "Test Applicant"
+    st.session_state.new_id_dob = "1998-05-14"
+    st.session_state.new_addr_available = True
+    st.session_state.new_addr_name = "Test Applicant"
+    st.session_state.new_addr_address = "12 MG Road, Bengaluru"
     st.session_state.new_case_confirmed = False
 
 
@@ -691,21 +703,19 @@ def render_new_case_entry():
     )
 
     st.markdown("#### Supporting documents (recorded from physical/supporting documents)")
-    id_available = st.checkbox("Identity document is available", value=True, key="new_id_available")
+    id_available = st.checkbox("Identity document is available", key="new_id_available")
     col_id1, col_id2 = st.columns(2)
     with col_id1:
-        id_name = st.text_input("Identity document — Name", value="Test Applicant", key="new_id_name")
+        id_name = st.text_input("Identity document — Name", key="new_id_name")
     with col_id2:
-        id_dob = st.text_input("Identity document — Date of birth", value="1998-05-14", key="new_id_dob")
+        id_dob = st.text_input("Identity document — Date of birth", key="new_id_dob")
 
-    addr_available = st.checkbox("Address proof is available", value=True, key="new_addr_available")
+    addr_available = st.checkbox("Address proof is available", key="new_addr_available")
     col_addr1, col_addr2 = st.columns(2)
     with col_addr1:
-        addr_name = st.text_input("Address proof — Name", value="Test Applicant", key="new_addr_name")
+        addr_name = st.text_input("Address proof — Name", key="new_addr_name")
     with col_addr2:
-        addr_address = st.text_input(
-            "Address proof — Address", value="12 MG Road, Bengaluru", key="new_addr_address"
-        )
+        addr_address = st.text_input("Address proof — Address", key="new_addr_address")
 
     confirmed = st.checkbox(
         "I confirm I have reviewed the applicant details and supporting document entries before verification.",
